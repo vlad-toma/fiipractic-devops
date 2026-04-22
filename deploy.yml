@@ -1,0 +1,56 @@
+---
+- name: Deploy Playbook
+  hosts : all
+  vars:
+    user: "{{ lookup('env', 'TOKEN_USERNAME') }}"
+    password: "{{ lookup('env', 'TOKEN_KEY') }}"
+    registry_url: "{{ lookup('env', 'CI_REGISTRY') }}"
+    image: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+    tag: "{{ lookup('env', 'CI_COMMIT_SHORT_SHA') }}"
+    container_name: "springboot"
+
+  tasks:
+    - name: Pachet pip
+      become: yes
+      package:
+        name: pip
+        state: present
+
+    - name: Librarie python requests
+      become: yes
+      pip:
+        name: requests==2.31.0
+        state: present
+
+    - name: Log in la docker
+      community.docker.docker_login:
+        registry: "{{ registry_url }}"
+        username: "{{ user }}"
+        password: "{{ password }}"
+
+    - name: Imagini docker
+      community.docker.docker_image:
+        name: "{{ image }}"
+        tag: "{{ tag }}"
+        source: pull
+
+    - name: Verificare docker container cu acelasi nume
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        state: absent
+        force_kill: yes
+      ignore_errors: yes
+
+    - name: Creare container docker
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image }}:{{ tag }}"
+        state: started
+        ports: 8080:8080
+        env:
+          MY_VAR: "variabila env custom"
+
+    - name: Logout docker
+      community.docker.docker_login:
+        state: absent
+

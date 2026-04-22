@@ -1,0 +1,114 @@
+---
+- name: Taskuri pentru ambele masini
+  hosts: all
+  become: yes
+  tasks:
+    - name: Deazactivare firewalld
+      service:
+        name: firewalld
+        state: stopped
+        enabled: false
+
+    - name: Schimbare fus orar
+      community.general.timezone:
+        name: Europe/Bucharest
+
+    - name: Schimbare config sshd
+      ansible.builtin.copy:
+        src: /root/Ansible/ssh_config
+        dest: /etc/ssh/sshd_config.d/98-ssh_custom_config.conf
+
+    - name: Docker repo
+      yum_repository:
+        name: docker-ce-stable
+        description: Docker CE Stable
+        baseurl: https://download.docker.com/linux/centos/$releasever/$basearch/stable
+        gpgcheck: yes
+        gpgkey: https://download.docker.com/linux/centos/gpg
+        enabled: yes
+
+    - name: Instalare Docker
+      package:
+        name: "{{ item }}"
+        state: present
+      with_items:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+
+    - name: Pornire serviciu Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Instalare root CA
+      copy:
+        src: /usr/share/easy-rsa/3/pki/ca.crt
+        dest: /etc/pki/ca-trust/source/anchors/ca.crt
+
+    - name: Update root CA
+      shell:
+        "update-ca-trust"
+
+    - name: Disable la SELINUX
+      ansible.posix.selinux:
+        state: disabled
+        update_kernel_param: true
+
+    - name: Creare director in care va fi stocat mesajul ssh
+      file:
+        path: /var/www
+        state: directory
+
+    - name: Mesaj custom la ssh - copiere
+      copy:
+        src: /root/Ansible/ssh_msg
+        dest: /var/www/mesaj_ssh
+
+    - name: Mesaj custom la ssh - modificare config sshd
+      copy:
+        src: /root/Ansible/ssh_msg_config
+        dest: /etc/ssh/sshd_config.d/97-mesaj_custom.conf
+
+    - name: Restart la serviciul sshd udpa modificare config
+      service:
+        name: sshd
+        state: restarted
+
+- name: Taskuri pentru GitLab
+  hosts: gitlab
+  become: yes
+  tasks:
+    - name: Adaugare repo gitlab-ce
+      copy:
+        src: /root/Ansible/gitlab-ce.repo
+        dest: /etc/yum.repos.d/gitlab-ce.repo
+
+    - name: Adaugare repo gitlab-runner
+      copy:
+        src: /root/Ansible/gitlab-runner.repo
+        dest: /etc/yum.repos.d/gitlab-runner.repo
+
+    - name: Update la yum
+      yum:
+        name: '*'
+        state: latest
+
+    - name: Fixare gpg key pentru gitlab-ce
+      rpm_key:
+        state: present
+        key: https://packages.gitlab.com/gitlab/gitlab-ce/gpgkey/gitlab-gitlab-ce-CB947AD886C8E8FD.pub.gpg
+
+    - name: Clean la yum dupa adaugarea cheii gpg
+      shell:
+        "yum clean packages"
+
+    - name: Instalare gitlab-ce si gitlab-runner
+      package:
+        name: "{{ item }}"
+        state: present
+      with_items:
+      - gitlab-ce
+      - gitlab-runner

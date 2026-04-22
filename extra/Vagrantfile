@@ -1,0 +1,39 @@
+vm = {
+    "app" => {
+        :hostname => "app.fiipractic.lan",
+        :ip => "10", 
+        :mem => "2048",
+        :cpu => 2,
+        :script => "scripturi/script_app.sh"
+    },
+    "gitlab" => {
+        :hostname => "gitlab.fiipractic.lan",
+        :ip => "20",
+        :mem => "4096",
+        :cpu => 4,
+        :script => "scripturi/script_gitlab.sh"
+    }
+}
+
+Vagrant.configure("2") do |config|
+
+    os = "generic/rocky9"
+    host_net = "192.168.100"
+    config.vm.synced_folder '.', '/vagrant', disabled: true
+
+    vm.each do |name, settings|
+        config.vm.define name do |node|
+        node.vm.provider "virtualbox" do |vb|
+            vb.name   = "FiiPractic-#{name}"
+            vb.memory = settings[:mem]
+            vb.cpus   = settings[:cpu]
+        end
+        node.vm.box = os
+        node.vm.host_name = settings[:hostname]
+        node.vm.network "private_network", ip: "#{host_net}.#{settings[:ip]}"
+        node.vm.provision "shell", path: settings[:script]
+        end
+    end
+
+
+end

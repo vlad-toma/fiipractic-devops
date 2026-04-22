@@ -1,0 +1,18 @@
+services:
+  spring:
+    image: fiipractic_springboost:1.0
+
+  spring2:
+    image: fiipractic_springboost:1.0
+    environment:
+      - MY_VAR=${MY_VAR}
+
+  ngin:
+    image: nginx:latest
+    ports:
+      - "8100:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - spring
+      - spring2

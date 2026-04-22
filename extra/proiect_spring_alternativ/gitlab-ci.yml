@@ -1,0 +1,67 @@
+.login_docker: &login_docker
+  - echo "Login to Docker Local Repository..."
+  - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+
+.logout_docker: &logout_docker
+  - echo "Script executed successfully."
+  - docker logout
+
+stages:
+  - build
+  - push
+  - deploy
+
+build-api:
+  stage: build
+  before_script:
+    - *login_docker
+  script:
+    - echo "Build API Docker image..."
+    - docker build -t $CI_REGISTRY_IMAGE/fiipractic:$CI_COMMIT_SHORT_SHA ./fiipractic
+  after_script:
+    - *logout_docker
+  tags: 
+    - build
+
+build-fe:
+  stage: build
+  before_script:
+    - *login_docker
+  script:
+    - echo "Build Frontend Docker image..."
+    - docker build -t $CI_REGISTRY_IMAGE/weatherapp:$CI_COMMIT_SHORT_SHA ./weatherapp
+  after_script:
+    - *logout_docker
+  tags: 
+    - build
+
+push-api:
+  stage: push
+  before_script:
+    - *login_docker
+  script:
+    - echo "Push API Docker image..."
+    - docker push $CI_REGISTRY_IMAGE/fiipractic:$CI_COMMIT_SHORT_SHA
+  after_script:
+    - *logout_docker
+  tags: build
+
+push-fe:
+  stage: push
+  before_script:
+    - *login_docker
+  script:
+    - echo "Push Frontend Docker image..."
+    - docker push $CI_REGISTRY_IMAGE/weatherapp:$CI_COMMIT_SHORT_SHA
+  after_script:
+    - *logout_docker
+  tags: 
+    - build
+
+
+deploy_images:
+  stage: deploy
+  script:
+    - ansible-playbook -i ~/inventory.ini deploy.yml
+  tags: 
+    - build

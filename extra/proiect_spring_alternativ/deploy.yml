@@ -1,0 +1,45 @@
+---
+- name: Deploy Playbook using Docker Compose
+  hosts: all
+  vars:
+    user: "{{ lookup('env', 'TOKEN_USERNAME') }}"
+    password: "{{ lookup('env', 'TOKEN_KEY') }}"
+    registry_url: "{{ lookup('env', 'CI_REGISTRY') }}"
+    image: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+    tag: "{{ lookup('env', 'CI_COMMIT_SHORT_SHA') }}"
+
+  tasks:
+    - name: Pachet pip
+      become: yes
+      package:
+        name: pip
+        state: present
+
+    - name: Librarie python requests si docker-compose
+      become: yes
+      pip:
+        name: 
+          - requests==2.31.0
+          - docker
+          - docker-compose
+        state: present
+
+    - name: Log in la docker
+      community.docker.docker_login:
+        registry: "{{ registry_url }}"
+        username: "{{ user }}"
+        password: "{{ password }}"
+
+    - name: Docker compose up
+      community.docker.docker_compose:
+        project_src: /home/gitlab-runner/
+        pull: yes 
+        restarted: yes 
+      environment:
+        FIIPRACTIC_ENV: "{{ image }}/fiipractic"
+        WEATHERAPP_ENV: "{{ image }}/weatherapp"
+        TAG_ENV: "{{ tag }}"
+
+    - name: Logout docker
+      community.docker.docker_login:
+        state: absent

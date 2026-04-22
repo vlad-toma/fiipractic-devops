@@ -1,0 +1,68 @@
+---
+- name: Taskuri netdata
+  hosts: app
+  become: yes
+  tasks:
+    - name: Instalare netdata
+      package:
+        name: netdata
+        state: present
+
+    - name: Pornire serviciu netdata
+      service:
+        name: netdata
+        state: started
+        enabled: yes
+
+    - name: Instalare nginx
+      package:
+        name: nginx
+        state: present
+
+    - name: Pornire serviciu nginx
+      service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Creare director pentru fisiere pentru nginx
+      file:
+        path: /var/www/example
+        state: directory
+
+    - name: Modul python pentru htpasswd
+      package:
+        name: python3-passlib
+        state: present
+
+    - name: Creare parola pentru basic auth
+      community.general.htpasswd:
+        name: user
+        password: parola
+        state: present
+        path: /var/www/example/.useri
+
+    - name: Copiere fisier eroare
+      copy:
+        src: /root/Ansible/500.html
+        dest: /var/www/example/500.html
+
+    - name: Copiere certificat ssl
+      copy:
+        src: /usr/share/easy-rsa/3/pki/issued/app.crt
+        dest: /var/www/example
+
+    - name: Copiere cheie ssl
+      copy:
+        src: /usr/share/easy-rsa/3/pki/private/app.key
+        dest: /var/www/example
+
+
+    - name: Modificare config nginx
+      copy:
+        src: /root/Ansible/nginx_conf
+        dest: /etc/nginx/nginx.conf
+
+    - name: Reload pentru noul config
+      shell:
+        "nginx -s reload"
